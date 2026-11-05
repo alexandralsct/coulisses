@@ -1,5 +1,6 @@
 // Coulisses — « Piloter » : des boutons pour Cocon, sans IA (plan validé le 18/10/2026).
-// État en direct, relancer, pause, reprendre, journal d'un flux, alertes sur l'appareil. Aucune commande d'activation :
+// État en direct, relancer, pause, reprendre, journal d'un flux, alertes sur l'appareil, et « Mettre à jour Cocon maintenant » (29/10 :
+// demande à Cocon de prendre tout de suite la dernière version de main, sans toucher à aucun flux). Aucune commande d'activation :
 // un flux jamais lancé s'active dans l'éditeur de Cocon. Adresse et clé sont saisies sur l'appareil et y restent ;
 // aucune adresse ni donnée dans ce code. Tout texte reçu est affiché avec textContent.
 (function () {
@@ -88,12 +89,51 @@
       .then(function () { b.disabled = false; });
   }
 
-  // Diagnostic sans IA : l'erreur, la dernière exécution et le journal, lus par les routes de pilotage existantes (état déjà reçu, « journal »).
-  function diagnostic(x, boite, b) {
+  // Diagnostic sans IA : Cocon lit le flux, le journal et les erreurs et rend une cause lisible ; Réparer n'exécute que l'action retenue
+  // (relancer un flux actif, reprendre une pause posée d'ici, libérer un verrou). Aucune activation. Tout texte reçu en textContent.
+  var VIEUX = "Commande inconnue.";
+  function montrer(boite, j) {
     boite.textContent = "";
-    boite.append(el("p", "vide", "Dernière exécution : " + heure(x.dernier) + "."));
-    (x.erreurs || []).forEach(function (e) { boite.append(el("p", "msg erreur", "Erreur " + heure(e.t) + " : " + e.message)); });
-    var jb = el("div"); boite.append(jb); journal(x, jb, b);
+    boite.append(el("p", j.categorie === "ok" ? "msg" : "msg erreur", String(j.cause || "")));
+    (j.indices || []).forEach(function (t) { boite.append(el("p", "vide", String(t))); });
+    if (j.conseil) boite.append(el("p", "vide", "Que faire : " + j.conseil));
+  }
+  function reparation(x, j, boite) {
+    var b = bouton("Réparer : " + j.action_libelle, "plein", function () {
+      if (enCours || !window.confirm("Réparer « " + x.nom + " » : " + j.action_libelle.toLowerCase() + " ?")) return;
+      enCours = true; b.disabled = true; boite.append(el("p", "vide", "Réparation en cours…"));
+      appeler({ commande: "reparer", onglet: x.id }).then(function (r) {
+        var v = r.verification;
+        boite.append(el("p", v && v.statut === "ÉCHEC" ? "msg erreur" : "msg", x.nom + " : " + (r.reponse || "fait")));
+        if (v) boite.append(el("p", v.statut === "ÉCHEC" ? "msg erreur" : "vide", v.statut + " — " + v.message));
+      }).catch(function (e) { boite.append(el("p", "msg erreur", e.message)); })
+        .then(function () { enCours = false; });
+    });
+    return b;
+  }
+  // Réparer = relire le diagnostic, puis proposer (avec confirmation) la seule action qu'il retient.
+  function reparerFlux(x, boite, b) {
+    boite.textContent = ""; b.disabled = true;
+    return appeler({ commande: "diagnostiquer", onglet: x.id }).then(function (j) {
+      montrer(boite, j);
+      if (!j.action || j.action === "aucune") { boite.append(el("p", "vide", "Aucune réparation possible d'ici.")); return; }
+      boite.append(reparation(x, j, boite));
+    }).catch(function (e) {
+      boite.append(el("p", "msg erreur", e.message === VIEUX ? "Cocon n'a pas encore le diagnostic complet : mets à jour le code du serveur." : e.message));
+    }).then(function () { b.disabled = false; });
+  }
+  function diagnostic(x, boite, b) {
+    boite.textContent = ""; b.disabled = true;
+    appeler({ commande: "diagnostiquer", onglet: x.id }).then(function (j) {
+      montrer(boite, j);
+      if (j.action && j.action !== "aucune") boite.append(reparation(x, j, boite));
+    }).catch(function (e) {
+      if (e.message !== VIEUX) { boite.append(el("p", "msg erreur", e.message)); return; }
+      // Cocon n'a pas encore la mise à jour : diagnostic de repli, journal seulement.
+      boite.append(el("p", "vide", "Cocon n'a pas encore le diagnostic complet (code du serveur à mettre à jour). Dernière exécution : " + heure(x.dernier) + "."));
+      (x.erreurs || []).forEach(function (e2) { boite.append(el("p", "msg erreur", "Erreur " + heure(e2.t) + " : " + e2.message)); });
+      var jb = el("div"); boite.append(jb); journal(x, jb, b);
+    }).then(function () { b.disabled = false; });
   }
 
   function flux(x, ouvert, panne) {
@@ -109,7 +149,7 @@
     var diag = el("div", "boite-journal");
     if (panne && x.etat === "actif") {
       var bd = bouton("Diagnostiquer", "", function () { diagnostic(x, diag, bd); }); actions.append(bd);
-      if (x.peut.relancer) actions.append(bouton("Réparer", "plein", function () { geste(x, "relancer", "Réparer « " + x.nom + " » : le relancer maintenant ?", d); }));
+      var br = bouton("Réparer", "plein", function () { reparerFlux(x, diag, br); }); actions.append(br);
     } else if (x.peut.relancer) actions.append(bouton("Relancer maintenant", "plein", function () { geste(x, "relancer", "Relancer « " + x.nom + " » maintenant ?", d); }));
     if (x.peut.pause) actions.append(bouton("Mettre en pause", "", function () { geste(x, "pause", "Mettre « " + x.nom + " » en pause ? Il ne tournera plus jusqu'à ce que tu le reprennes.", d); }));
     if (x.peut.reprendre) actions.append(bouton("Reprendre", "plein", function () { geste(x, "reprendre", null, d); }));
@@ -137,7 +177,7 @@
   }
 
   function afficher(e, ouvertId) {
-    dernierEtat = e;
+    dernierEtat = e; if (!majEnCours) chargerMaj();
     $("pRelier").hidden = true; $("pContenu").hidden = false;
     $("pQuand").textContent = "EN DIRECT · " + heure(e.maj);
     var l = $("pListe"); l.textContent = "";
@@ -178,33 +218,75 @@
   }
   // Lit l'état en direct puis rend le flux qui porte ce nom (null si la panne n'est pas un flux de Cocon : sauvegarde, routine, app).
   function fluxDe(p) { return appeler({ commande: "etat" }).then(function (e) { afficher(e); return trouver(e, p.nom); }); }
-  function pasUnFlux(boite) { boite.append(el("p", "vide", "Ce n'est pas un flux de Cocon (sauvegarde, routine ou app) : rien à lire ni à relancer d'ici.")); }
+  // Pannes qui ne sont pas un flux de Cocon (app, sauvegarde, routine) : pas de réparation d'ici, mais où regarder.
+  var AILLEURS = {
+    app: "C'est un contrôle de l'app : ouvre les exécutions du dépôt de l'app sur GitHub, lis l'étape en échec, corrige le code ; ne publie rien avant que le contrôle soit vert.",
+    sauvegarde: "C'est une sauvegarde : relance son script de sauvegarde sur ton ordinateur et lis la dernière ligne ajoutée au journal des sauvegardes.",
+    routine: "Ce n'est pas un flux de Cocon connu d'ici : lis la ligne du journal de cette routine.",
+    assistant: "Cet assistant n'est pas reconnu parmi les flux de Cocon : il est peut-être arrêté ou renommé."
+  };
+  function pasUnFlux(boite, p) {
+    boite.append(el("p", "msg erreur", "Ce n'est pas un flux de Cocon : rien à relancer d'ici."));
+    boite.append(el("p", "vide", "Que faire : " + (AILLEURS[p && p.source] || AILLEURS.routine)));
+  }
 
   function diagnostiquer(p, boite, b, relier) {
     if (!lire()) { sansPilotage(boite, relier); return; }
     boite.textContent = ""; boite.append(el("p", "vide", "Dernière exécution : " + (p.depuis || heure(p.dernier)) + "."));
-    if (p.detail) boite.append(el("p", "msg erreur", p.detail));
     b.disabled = true;
     fluxDe(p).then(function (x) {
-      if (!x) { pasUnFlux(boite); return; }
-      (x.erreurs || []).forEach(function (e) { boite.append(el("p", "msg erreur", "Erreur " + heure(e.t) + " : " + e.message)); });
-      var jb = el("div"); boite.append(jb); journal(x, jb, b);
+      if (!x) { if (p.detail) boite.append(el("p", "msg erreur", p.detail)); pasUnFlux(boite, p); return; }
+      var z = el("div"); boite.append(z); diagnostic(x, z, b);
     }).catch(function (e) { boite.append(el("p", "msg erreur", e.message)); })
       .then(function () { b.disabled = false; });
   }
 
+  // « Réparer » = diagnostiquer, puis exécuter seulement l'action que le diagnostic retient (avec confirmation).
   function reparer(p, boite, b, relier) {
     if (!lire()) { sansPilotage(boite, relier); return; }
     boite.textContent = ""; b.disabled = true;
     fluxDe(p).then(function (x) {
-      if (!x) { pasUnFlux(boite); return; }
-      if (!x.peut.relancer) { boite.append(el("p", "msg erreur", x.etat === "actif" ? "Ce flux n'a pas de départ à relancer." : "Ce flux n'est pas actif : il ne se relance pas d'ici.")); return; }
-      if (!window.confirm("Réparer « " + x.nom + " » : le relancer maintenant ?")) return;
-      return appeler({ commande: "relancer", onglet: x.id }).then(function (j) { boite.append(el("p", "msg", x.nom + " : " + (j.reponse || "fait"))); });
+      if (!x) { pasUnFlux(boite, p); return; }
+      return reparerFlux(x, boite, b);
     }).catch(function (e) { boite.append(el("p", "msg erreur", e.message)); })
       .then(function () { b.disabled = false; });
   }
   window.Pilotage = { diagnostiquer: diagnostiquer, reparer: reparer };
+
+  // ─── Code de Cocon : « Mettre à jour Cocon maintenant » ───
+  var majEnCours = false;
+  var MOT_MAJ = { succes: "à jour", a_jour: "à jour", echec: "échec (ancien code remis en place)", en_cours: "en cours" };
+  function etatMaj(r) {
+    var m = r && r.maj_code;
+    if (r && r.en_attente) return "Demande envoyée : Cocon la prend dans la minute.";
+    if (!m || !m.t) return "Aucune mise à jour enregistrée pour l'instant.";
+    return "Dernière : " + heure(m.t) + " · " + (MOT_MAJ[m.etat] || m.etat) + (m.sha ? " · version " + String(m.sha).slice(0, 7) : "") + ". " + String(m.message || "");
+  }
+  function chargerMaj() {
+    return appeler({ commande: "maj_code" }).then(function (r) { $("majEtat").textContent = etatMaj(r); return r; })
+      .catch(function (e) {
+        $("majEtat").textContent = e.message === "Commande inconnue." ? "Cocon n'a pas encore cette commande : le code du serveur doit d'abord être mis à jour (automatique, 15 min)." : e.message;
+        return null;
+      });
+  }
+  function attendreMaj(avant, essais) {
+    return new Promise(function (ok) { setTimeout(ok, 5000); }).then(chargerMaj).then(function (r) {
+      var m = r && r.maj_code;
+      if (m && m.t !== avant && m.etat !== "en_cours") { msg("msgMaj", m.etat === "echec" ? "La mise à jour a échoué : l'ancien code est remis en place." : "Cocon est à jour.", m.etat === "echec"); return; }
+      if (essais <= 1) { msg("msgMaj", "Pas de réponse du serveur après 3 minutes : regarde la ligne ci-dessus, ou réessaie.", true); return; }
+      return attendreMaj(avant, essais - 1);
+    });
+  }
+  $("btnMajCode").addEventListener("click", function () {
+    if (majEnCours) return;
+    if (!window.confirm("Mettre à jour Cocon avec la dernière version de main ? Aucun flux ne sera activé ni arrêté ; si les tests échouent, l'ancien code est remis en place.")) return;
+    majEnCours = true; $("btnMajCode").disabled = true; msg("msgMaj", "Envoi de la demande…");
+    var avant = null;
+    chargerMaj().then(function (r) { avant = r && r.maj_code ? r.maj_code.t : null; return appeler({ commande: "maj_code", lancer: true }); })
+      .then(function (j) { msg("msgMaj", j.reponse || "Demande envoyée."); return attendreMaj(avant, 36); })
+      .catch(function (e) { msg("msgMaj", e.message, true); })
+      .then(function () { majEnCours = false; $("btnMajCode").disabled = false; });
+  });
 
   // ─── Relier, oublier ───
   $("btnPMaj").addEventListener("click", function () { charger(); });

@@ -78,7 +78,8 @@
     $("relier").hidden = true; $("contenu").hidden = false;
     $("quand").textContent = "État mis à jour " + heure(e.maj);
     var ass = sansQuota(e.assistants), lignesApp = sansQuota(e.app && e.app.lignes), rout = sansQuota(e.routines), sauv = sansQuota(e.sauvegardes);
-    var tout = ass.concat(lignesApp, rout, sauv), r = { ok: 0, veille: 0, panne: 0 }, res = $("resume"); res.textContent = "";
+    var marque = function (l, src) { return l.map(function (x) { return Object.assign({}, x, { source: src }); }); };
+    var tout = marque(ass, "assistant").concat(marque(lignesApp, "app"), marque(rout, "routine"), marque(sauv, "sauvegarde")), r = { ok: 0, veille: 0, panne: 0 }, res = $("resume"); res.textContent = "";
     tout.forEach(function (x) { if (r[x.etat] != null) r[x.etat]++; });
     pannes(tout.filter(function (x) { return x.etat === "panne"; }));
     [["ok", "TOURNENT"], ["veille", "À SURVEILLER"], ["panne", "EN PANNE"]].forEach(function (p) {
