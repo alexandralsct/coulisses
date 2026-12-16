@@ -151,3 +151,11 @@ body.v-piloter .col-etat{display:none}
  .ligne-actions .bouton{flex:0 0 auto}
  summary:hover .nom{text-decoration:underline;text-underline-offset:3px}
 }
+
+/* IA du jour : raisons des échecs (16/12) */
+#iaPourquoi{margin-top:6px}
+#iaPourquoi .detail{margin-left:0}
+.echec-ia{margin:0 0 10px}
+.echec-ia p{margin:0 0 4px;font-weight:600}
+.echec-ia ul{margin:0;padding-left:18px}
+.echec-ia li{margin:0 0 3px}

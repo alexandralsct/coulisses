@@ -188,6 +188,19 @@
       : ia.secours_actif ? "Le secours a pris le relais aujourd'hui (OpenAI a échoué par moments)." : "OpenAI répond : le secours n'a pas servi aujourd'hui.";
     $("iaCompte").textContent = "OpenAI " + (ia.openai || 0) + " · Gemini " + (ia.gemini || 0) + " · Haiku " + (ia.haiku || 0) + " · échecs " + (ia.echec || 0);
     $("iaHaiku").textContent = "Haiku : " + String(ia.haiku_euros || 0).replace(".", ",") + " € sur " + String(ia.plafond_haiku).replace(".", ",") + " € par jour.";
+    // Pourquoi Haiku n'a pas répondu, et les dernières raisons d'échec (16/12) : tout en textContent.
+    var r = ia.haiku_dernier_refus;
+    $("iaRefus").textContent = r ? "Dernier refus de Haiku (" + heure(r.heure) + ") : " + (r.motif || "motif inconnu")
+      : ia.haiku_cle === false ? "Haiku : la clé Anthropic n'est pas posée sur Cocon : il ne peut pas répondre."
+      : "Haiku : aucun refus noté (clé posée" + (ia.haiku_appels ? ", " + ia.haiku_appels + " réponse(s) aujourd'hui" : ", pas encore sollicité") + ").";
+    var det = $("iaPourquoi"), box = $("iaEchecs"), liste = Array.isArray(ia.echecs) ? ia.echecs : [];
+    box.textContent = ""; det.hidden = !liste.length;
+    det.querySelector(".nom").textContent = "Pourquoi les échecs : " + liste.length + " dernier" + (liste.length > 1 ? "s" : "");
+    liste.forEach(function (x) {
+      var b = el("div", "echec-ia");
+      b.append(el("p", "", heure(x.heure) + " · " + (x.workflow || "?") + " · « " + (x.noeud || "?") + " »"));
+      var ul = el("ul", ""); (x.motifs || []).forEach(function (m) { ul.append(el("li", "", m)); }); b.append(ul); box.append(b);
+    });
   }
 
   function afficher(e, ouvertId) {
