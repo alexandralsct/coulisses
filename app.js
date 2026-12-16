@@ -14,6 +14,24 @@
   function oublier(k) { try { localStorage.removeItem(k); } catch (e) {} }
   function el(tag, cls, txt) { var n = document.createElement(tag); if (cls) n.className = cls; if (txt != null) n.textContent = txt; return n; }
 
+  // Règle de sécurité resserrée : une fois l'adresse du serveur connue, la page ne peut plus parler qu'à GitHub et à ce serveur.
+  // (La CSP de index.html garde https: : l'adresse de Cocon est saisie par la personne, elle ne peut pas être écrite dans le code.
+  // Plusieurs politiques s'appliquent ensemble : celle-ci ne fait donc que restreindre.)
+  function serrer(origine) {
+    if (!origine || document.querySelector("meta[data-serre]")) return;
+    var m = document.createElement("meta");
+    m.httpEquiv = "Content-Security-Policy"; m.content = "connect-src https://api.github.com " + origine; m.setAttribute("data-serre", "1");
+    document.head.appendChild(m);
+  }
+  // « Oublier » : une seule connexion par appareil (connexion.js). On retire tout ce qui permet de se reconnecter, y compris les
+  // copies dans les anciens rangements, sinon le rechargement les réadopte. La carte et LIFE partagent cette origine : elles perdent
+  // aussi leur connexion sur cet appareil.
+  function oublierTout() {
+    Connexion.oublier();                                                    // connexion, coulisses-config, coulisses-pilote, carte-de-vie-lien, life.cle, jeton de carte-de-vie-sync
+    ["carte-de-vie-sync", "life.adresse", CACHE, VUES].forEach(oublier);   // dépôt de synchro et adresse recopiés : rien ne revient
+  }
+  window.Coulisses = { oublier: oublierTout };
+
   function heure(v) {
     if (!v) return "—";
     var d = /T|Z$/.test(v) ? new Date(v) : new Date(String(v).replace(" ", "T") + (String(v).length <= 16 ? ":00" : ""));
@@ -156,7 +174,10 @@
     b.addEventListener("click", relier);
   });
   $("btnMaj").addEventListener("click", function () { charger(); });
-  $("btnOublier").addEventListener("click", function () { oublier(CLE); oublier(CACHE); oublier(VUES); location.reload(); });
+  $("btnOublier").addEventListener("click", function () {
+    if (!window.confirm("Oublier la connexion sur cet appareil ? La carte de vie et LIFE, sur cet appareil, perdent aussi leur connexion.")) return;
+    oublierTout(); location.reload();
+  });
   $("btnNotif").addEventListener("click", function () {
     if (!("Notification" in window)) { $("msgNotif").textContent = "Cet appareil ne propose pas de notifications pour les apps web."; return; }
     Notification.requestPermission().then(function (p) {
@@ -166,6 +187,7 @@
   document.addEventListener("visibilitychange", function () { if (!document.hidden) charger(true); });
 
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(function () {});
+  serrer(Connexion.etat().serveur);   // avant tout appel réseau de la page
   var c = lire(CACHE); if (c && lire(CLE)) afficher(c);
   // Écran « Connexion » commun aux trois apps (connexion.js) : s'ouvre tout seul tant que Coulisses n'est pas relié.
   Connexion.monter($("connexion-ecran"), { nomApp: "Coulisses", github: true, carteUrl: location.origin + "/carte-de-vie/",

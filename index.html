@@ -47,7 +47,7 @@
    <h2>Réglages</h2>
    <button type="button" id="btnNotif" class="bouton">Signaler les pannes à l’ouverture</button>
    <p class="msg" id="msgNotif" role="status"></p>
-   <button type="button" id="btnOublier" class="bouton discret">Oublier le jeton sur cet appareil</button>
+   <button type="button" id="btnOublier" class="bouton discret">Oublier la connexion sur cet appareil</button>
   </section>
   <p class="pied">Cette colonne est en lecture seule ; les gestes se font dans « Piloter ».</p>
  </div>
@@ -67,6 +67,12 @@
     <div class="ligne-actions"><button type="button" id="btnMajCode" class="bouton plein">Mettre à jour Cocon maintenant</button></div>
     <p class="msg" id="msgMaj" role="status" aria-live="polite"></p>
    </section>
+   <section class="carte" id="cIA" hidden>
+    <h2>IA du jour <small id="iaQuand"></small></h2>
+    <p class="msg" id="iaSignal" role="status" aria-live="polite"></p>
+    <p class="vide" id="iaCompte"></p>
+    <p class="vide" id="iaHaiku"></p>
+   </section>
    <section class="carte">
     <h2>Flux de Cocon <small id="pQuand"></small></h2>
     <div class="ligne-actions"><button type="button" id="btnPMaj" class="bouton">Actualiser</button></div>
@@ -78,7 +84,7 @@
     <p class="vide">Cocon te prévient sur cet appareil quand un flux tombe en panne ou reste silencieux (vérification toutes les 15 min).</p>
     <button type="button" id="btnAlertes" class="bouton">Recevoir les alertes ici</button>
     <p class="msg" id="msgAlertes" role="status"></p>
-    <button type="button" id="btnPOublier" class="bouton discret">Oublier la clé de pilotage sur cet appareil</button>
+    <button type="button" id="btnPOublier" class="bouton discret">Oublier la connexion sur cet appareil</button>
    </section>
    <p class="pied">Chaque geste est noté au journal de Cocon.</p>
   </div>

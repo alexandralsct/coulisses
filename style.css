@@ -56,7 +56,15 @@
   }
 }
 /* ===== jetons communs : fin ===== */
-/* Jetons propres à Coulisses : aucun (les états --ok, --veille, --panne, --neutre sont dans les jetons communs). */
+/* Jetons propres à Coulisses (hors de la copie de la charte). */
+/* --neutre jour : #6F7896 donnait 3,79:1 sur --fond (« jamais », 12 px) ; #636B86 donne 4,58:1 sur --fond, 4,86:1 sur --plateau, 5,07:1 sur --surface.
+   La nuit garde la valeur de la charte (#8F9AC0 : 5,07:1 sur --surface). À reporter dans apps/charte/jetons.css puis resynchroniser, sinon LIFE et la carte gardent 3,79:1. */
+:root { --neutre: #636B86; }
+/* Écran Connexion (connexion.css, copie commune : ne pas la modifier ici) : ses couleurs viennent des jetons ci-dessus. */
+:root {
+  --cx-texte: var(--texte); --cx-fond: var(--fond); --cx-trait: var(--trait-doux);
+  --cx-accent: var(--plein); --cx-sur-accent: var(--sur-plein); --cx-focus: var(--trait);
+}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html,body{margin:0}

@@ -176,10 +176,24 @@
     items.forEach(function (x) { cible.append(flux(x, x.id === ouvertId, panne)); });
   }
 
+  // Compteur du relais d'IA (16/12) : lecture seule, nombres seulement (textContent).
+  function afficherIA(ia) {
+    var c = $("cIA");
+    if (!ia || ia.indisponible) { c.hidden = true; return; }
+    c.hidden = false; $("iaQuand").textContent = ia.jour || "";
+    var sig = $("iaSignal");
+    sig.className = "msg" + (ia.openai_a_sec || ia.echec ? " erreur" : "");
+    sig.textContent = ia.echec ? "Les trois IA ont échoué " + ia.echec + " fois aujourd'hui : des tâches seront reprises au passage suivant."
+      : ia.openai_a_sec ? "OpenAI est à sec (crédit à recharger) : le secours a pris le relais."
+      : ia.secours_actif ? "Le secours a pris le relais aujourd'hui (OpenAI a échoué par moments)." : "OpenAI répond : le secours n'a pas servi aujourd'hui.";
+    $("iaCompte").textContent = "OpenAI " + (ia.openai || 0) + " · Gemini " + (ia.gemini || 0) + " · Haiku " + (ia.haiku || 0) + " · échecs " + (ia.echec || 0);
+    $("iaHaiku").textContent = "Haiku : " + String(ia.haiku_euros || 0).replace(".", ",") + " € sur " + String(ia.plafond_haiku).replace(".", ",") + " € par jour.";
+  }
+
   function afficher(e, ouvertId) {
     dernierEtat = e; if (!majEnCours) chargerMaj();
     $("pRelier").hidden = true; $("pContenu").hidden = false;
-    $("pQuand").textContent = "EN DIRECT · " + heure(e.maj);
+    $("pQuand").textContent = "EN DIRECT · " + heure(e.maj); afficherIA(e.ia);
     var l = $("pListe"); l.textContent = "";
     if (!e.journal_lu) l.append(el("p", "msg erreur", "Journal illisible pour l'instant : les derniers passages ne s'affichent pas."));
     var o = e.onglets || [], par = function (f) { return o.filter(f).sort(function (a, b) { return a.nom.localeCompare(b.nom, "fr"); }); };
@@ -196,7 +210,6 @@
   function charger(silencieux, ouvertId) {
     var c = lire();
     if (!c) { $("pRelier").hidden = false; $("pContenu").hidden = true; return Promise.resolve(); }
-    serrer(c.adresse);
     if (!silencieux) msg("msgP", "Lecture de l'état…");
     return appeler({ commande: "etat" }).then(function (e) { if (!silencieux) msg("msgP", ""); afficher(e, ouvertId); })
       .catch(function (err) {
@@ -290,9 +303,10 @@
 
   // ─── Relier, oublier ───
   $("btnPMaj").addEventListener("click", function () { charger(); });
+  // Même chemin que « Oublier » de l'écran État (app.js) : la clé de pilotage est dans la connexion commune, qui se réadopte sinon.
   $("btnPOublier").addEventListener("click", function () {
-    if (!window.confirm("Oublier la clé de pilotage sur cet appareil ?")) return;
-    try { localStorage.removeItem(CLE); } catch (e) {}
+    if (!window.confirm("Oublier la connexion sur cet appareil ? La carte de vie et LIFE, sur cet appareil, perdent aussi leur connexion.")) return;
+    window.Coulisses.oublier();
     location.reload();
   });
 
